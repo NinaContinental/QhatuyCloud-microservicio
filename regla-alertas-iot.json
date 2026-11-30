@@ -1,0 +1,15 @@
+{
+  "sql": "SELECT * FROM 'qhatuycloud/almacen/telemetry' WHERE temperatura > 30",
+  "description": "Detecta temperaturas elevadas en el almacen QhatuyCloud",
+  "actions": [
+    {
+      "republish": {
+        "roleArn": "arn:aws:iam::992382462616:role/LabRole",
+        "topic": "qhatuycloud/almacen/alerts",
+        "qos": 1
+      }
+    }
+  ],
+  "ruleDisabled": false,
+  "awsIotSqlVersion": "2016-03-23"
+}
