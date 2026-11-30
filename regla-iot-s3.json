@@ -1,0 +1,15 @@
+{
+  "sql": "SELECT * FROM 'qhatuycloud/almacen/telemetry'",
+  "description": "Almacena telemetria del sensor QhatuyCloud en S3",
+  "actions": [
+    {
+      "s3": {
+        "bucketName": "qhatuycloud-telemetry-992382462616-20261130",
+        "key": "telemetry/${timestamp()}.json",
+        "roleArn": "arn:aws:iam::992382462616:role/LabRole"
+      }
+    }
+  ],
+  "ruleDisabled": false,
+  "awsIotSqlVersion": "2016-03-23"
+}
