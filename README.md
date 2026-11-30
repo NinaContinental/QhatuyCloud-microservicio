@@ -240,3 +240,144 @@ Se implementó un flujo en `.github/workflows/ci.yml` que se ejecuta automática
 ### 11. Uso de herramientas de IA
 
 Se utilizaron herramientas de IA como apoyo para proponer la estructura inicial del proyecto, generar el código base de los microservicios y resolver errores de orquestación en la terminal. Cada integrante revisó, ejecutó y probó el código de su respectivo servicio antes de subirlo mediante Pull Request, asegurando comprender la lógica. Las pruebas automáticas y el pipeline de CI verifican que el sistema funciona de manera integrada. La propuesta del contexto y el problema fue elaborada íntegramente por el equipo.
+
+
+## 12. Integración de servicios AWS: IoT Core y Amazon S3
+
+### 12.1. Objetivo
+
+Integrar servicios de Amazon Web Services (AWS) en QhatuyCloud para incorporar el monitoreo ambiental del almacén, el almacenamiento de datos en la nube y la generación automática de alertas.
+
+La solución utiliza AWS IoT Core para recibir lecturas de un sensor virtual desarrollado en Python mediante el protocolo MQTT. Amazon S3 almacena automáticamente las lecturas en formato JSON. Asimismo, las alertas por temperaturas superiores a 30 °C se envían al microservicio Notificaciones, donde se validan y almacenan en PostgreSQL.
+
+### 12.2. Arquitectura de la integración
+
+La integración implementada sigue el siguiente flujo:
+
+1. El sensor virtual desarrollado en Python genera lecturas de temperatura y humedad.
+2. Las lecturas se publican mediante MQTT en AWS IoT Core.
+3. La regla `QhatuyCloudTelemetryToS3` almacena automáticamente los mensajes recibidos en un bucket de Amazon S3.
+4. La regla `QhatuyCloudTemperatureAlert` identifica temperaturas superiores a 30 °C.
+5. Cuando se cumple la condición, AWS IoT Core publica una alerta en el tópico MQTT correspondiente.
+6. El puente desarrollado en Python recibe la alerta y realiza una solicitud HTTP al microservicio Notificaciones.
+7. Notificaciones valida la información y registra el aviso en PostgreSQL.
+
+### 12.3. Servicios y recursos AWS utilizados
+
+**AWS IoT Core**
+
+- Región: `us-east-1`.
+- Dispositivo registrado: `QhatuyCloud-Sensor-Almacen`.
+- Protocolo de comunicación: MQTT.
+- Tópico de telemetría: `qhatuycloud/almacen/telemetry`.
+- Tópico de alertas: `qhatuycloud/almacen/alerts`.
+- Política de acceso: `QhatuyCloudSensorPolicy`.
+
+**Amazon S3**
+
+- Bucket: `qhatuycloud-telemetry-992382462616-20261130`.
+- Directorio de almacenamiento: `telemetry/`.
+- Formato de los registros: JSON.
+- Los objetos se generan automáticamente mediante una regla de AWS IoT Core.
+
+### 12.4. Configuración de reglas en AWS IoT Core
+
+Se configuraron dos reglas para automatizar el procesamiento de la telemetría.
+
+**Regla 1: QhatuyCloudTelemetryToS3**
+
+Recibe los mensajes del tópico de telemetría y los almacena en Amazon S3.
+
+Consulta SQL:
+
+```sql
+SELECT * FROM 'qhatuycloud/almacen/telemetry'
+```
+
+**Regla 2: QhatuyCloudTemperatureAlert**
+
+Evalúa las lecturas recibidas y genera una alerta cuando la temperatura supera los 30 °C.
+
+Consulta SQL:
+
+```sql
+SELECT * FROM 'qhatuycloud/almacen/telemetry' WHERE temperatura > 30
+```
+
+La acción configurada publica el mensaje en el tópico:
+
+```text
+qhatuycloud/almacen/alerts
+```
+
+### 12.5. Desarrollo del sensor virtual en Python
+
+Se desarrolló el archivo `aws-iot/sensor_iot.py`, encargado de generar y publicar lecturas ambientales hacia AWS IoT Core.
+
+Los datos enviados incluyen:
+
+- Identificador del sensor.
+- Temperatura.
+- Humedad.
+- Ubicación del almacén.
+- Fecha y hora de la lectura.
+
+La comunicación utiliza MQTT con certificados digitales para la autenticación del dispositivo.
+
+### 12.6. Almacenamiento de telemetría en Amazon S3
+
+Se configuró una regla de AWS IoT Core para guardar automáticamente los mensajes recibidos en el bucket de Amazon S3.
+
+Los registros se almacenan en formato JSON dentro del directorio `telemetry/`, permitiendo conservar las lecturas ambientales para su posterior consulta y análisis.
+
+Se verificó la creación de objetos en el bucket mediante AWS CLI.
+
+### 12.7. Integración de alertas con el microservicio Notificaciones
+
+Se desarrolló el archivo `aws-iot/puente_alertas.py`, que establece una conexión con AWS IoT Core y se suscribe al tópico de alertas ambientales.
+
+Cuando recibe una alerta, transforma los datos al formato esperado por el microservicio Notificaciones y envía una solicitud HTTP POST al endpoint:
+
+```text
+POST /notificaciones/ambiente
+```
+
+El servicio Notificaciones valida la información recibida y registra el aviso en la base de datos PostgreSQL `notificaciones_db`, en la tabla `notificaciones`.
+
+### 12.8. Prueba de funcionamiento
+
+Se realizó una prueba de integración utilizando una lectura ambiental de temperatura de 35.5 °C y humedad de 65 %.
+
+**Resultados obtenidos:**
+
+| Comprobación | Resultado |
+|---|---|
+| Conexión con AWS IoT Core | Exitosa |
+| Publicación de telemetría MQTT | Exitosa |
+| Detección de temperatura superior a 30 °C | Exitosa |
+| Recepción de alerta MQTT | Exitosa |
+| Envío HTTP al microservicio Notificaciones | Código 201 |
+| Registro de la notificación en PostgreSQL | Verificado |
+
+La respuesta del microservicio confirmó la creación de la notificación con identificador `45`, tipo `ambiente` y el mensaje correspondiente a la lectura recibida.
+
+También se comprobó la persistencia del registro mediante una consulta a PostgreSQL.
+
+### 12.9. Archivos incorporados al proyecto
+
+| Archivo | Descripción |
+|---|---|
+| `aws-iot/sensor_iot.py` | Generación y publicación de telemetría ambiental. |
+| `aws-iot/puente_alertas.py` | Recepción de alertas y comunicación con Notificaciones. |
+| `aws-iot/requirements.txt` | Dependencias de Python. |
+| `aws-iot/AmazonRootCA1.pem` | Certificado raíz público de Amazon. |
+| `regla-iot-s3.json` | Configuración de la regla de almacenamiento en S3. |
+| `regla-alertas-iot.json` | Configuración de la regla de alertas ambientales. |
+
+Los certificados privados, las claves y el entorno virtual de Python se excluyen del repositorio mediante `.gitignore` para evitar publicar información sensible.
+
+### 12.10. Alcance de la implementación
+
+La integración utiliza un sensor virtual desarrollado en Python, AWS IoT Core, Amazon S3 y el microservicio Notificaciones existente en QhatuyCloud.
+
+El puente Python se ejecuta como un proceso independiente y comunica las alertas recibidas desde AWS con la API del proyecto. Esta implementación permite demostrar el flujo de telemetría, almacenamiento, detección de condiciones ambientales y persistencia de notificaciones.
