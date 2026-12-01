@@ -35,13 +35,13 @@ En Chinchero y San Blas, las asociaciones de artesanos manejan su inventario en 
 
 
 
-* **Artesanos:** Conectados desde smartphones básicos con datos limitados.
+- **Artesanos:** Conectados desde smartphones básicos con datos limitados.
 
 
-* **Tiendas y Mayoristas:** Compradores de productos terminados en Cusco.
+- **Tiendas y Mayoristas:** Compradores de productos terminados en Cusco.
 
 
-* **Líderes de Asociación:** Coordinadores de producción y pedidos.
+- **Líderes de Asociación:** Coordinadores de producción y pedidos.
 
 
 
@@ -57,23 +57,13 @@ Plataforma ligera en la nube que permite a los artesanos actualizar stock e insu
 
 ### 5. Microservicios
 
-
-
-| Servicio | Responsabilidad |
-| --- | --- |
-| **Artesanos** | Registro de productores, talleres y datos de contacto.
-
- |
-| **Inventario** | Catálogo de productos terminados, insumos y alertas de bajo stock.
-
- |
-| **Pedidos** | Registro de compras, validación contra stock y estado de entrega.
-
- |
-| **Producción** | Asignación de tareas a talleres y seguimiento de avance de fabricación.
-
- |
-| **Notificaciones** | Registro y consulta de avisos internos de pedido nuevo y stock bajo (envío por SMS/WhatsApp previsto como mejora futura). |
+| Servicio | Puerto | Responsabilidad |
+| --- | :---: | --- |
+| **Artesanos** | `3001` | Registro de productores, talleres y datos de contacto. |
+| **Inventario** | `3002` | Catálogo de productos terminados, insumos y alertas de bajo stock. |
+| **Pedidos** | `3003` | Registro de compras, validación contra stock y estado de entrega. |
+| **Producción** | `3004` | Asignación de tareas a talleres y seguimiento de avance de fabricación. |
+| **Notificaciones** | `3005` | Registro y consulta de avisos internos de pedido nuevo, stock bajo y alertas ambientales (envío por SMS/WhatsApp previsto como mejora futura). |
 
 ---
 ### 6. Base de datos y Ejecución
@@ -91,7 +81,7 @@ Las pruebas usan Jest y Supertest contra la base de datos PostgreSQL de cada ser
 ```bash
 docker compose exec <servicio> npm test
 ```
-7.1 Microservicio Artesanos
+### 7.1 Microservicio Artesanos
 
 El microservicio Artesanos funciona en el puerto 3001 y se encarga de gestionar la información de los productores textiles, talleres y sus datos de contacto. Permite centralizar la información de los artesanos para facilitar su identificación y participación en las actividades de producción.
 
@@ -109,7 +99,7 @@ docker compose exec artesanos npm test
 
 <img width="817" height="310" alt="{01E2E5AE-0C4A-4624-BAF0-B0723DF90CA4}" src="https://github.com/user-attachments/assets/f22d1f3f-97ff-4672-9246-dbcd0e24c0a7" />
 
-7.2 Microservicio Inventario
+### 7.2 Microservicio Inventario
 
 El microservicio Inventario funciona en el puerto 3002 y administra el catálogo de productos terminados e insumos utilizados por los artesanos. Permite consultar artículos, actualizar existencias y detectar productos con bajo stock. También comunica las alertas al microservicio Notificaciones.
 
@@ -118,7 +108,7 @@ Pruebas realizadas:
 GET /health: verifica la disponibilidad del servicio. Se espera una respuesta 200 con estado ok.
 POST /items: verifica el registro de artículos. Se espera que el artículo se guarde y pueda consultarse por su ID.
 POST /items: comprueba que se rechacen tipos de artículos no permitidos. Se espera una respuesta 400.
-PATCH /items//stock: verifica el control de existencias cuando se intenta descontar más stock del disponible. Se espera una respuesta 409 y que el stock no cambie.
+PATCH /items/:id/stock: verifica el control de existencias cuando se intenta descontar más stock del disponible. Se espera una respuesta 409 y que el stock no cambie.
 GET /alertas/bajo-stock: verifica la identificación de artículos cuya existencia está por debajo del mínimo establecido.
 Resultado: 5 de 5 pruebas aprobadas.
 
@@ -127,7 +117,7 @@ Comando utilizado:
 docker compose exec inventario npm test
 <img width="910" height="288" alt="{7B2D028C-AF3F-4C97-9FEA-91EEB5363339}" src="https://github.com/user-attachments/assets/113817a2-3b88-44f4-a3a6-df814b874f7d" />
 
-7.3 Microservicio Pedidos
+### 7.3 Microservicio Pedidos
 
 El microservicio Pedidos funciona en el puerto 3003 y registra las compras realizadas por tiendas, mayoristas y asociaciones de artesanos. Verifica la disponibilidad de productos mediante Inventario, descuenta las existencias y envía notificaciones. Cuando un pedido es confirmado, comunica la información al microservicio Producción.
 
@@ -139,9 +129,9 @@ POST /pedidos: comprueba el registro de un pedido, el descuento de stock y el en
 POST /pedidos: verifica que el pedido se conserve cuando falla el servicio de Notificaciones y que se informe del inconveniente.
 POST /pedidos: comprueba el rechazo de pedidos sin stock suficiente. Se espera una respuesta 409.
 POST /pedidos: verifica el rechazo de productos inexistentes. Se espera una respuesta 404.
-PATCH /pedidos//estado: comprueba la actualización del estado y la comunicación con Producción cuando el pedido se confirma. Se espera una respuesta 200.
-PATCH /pedidos//estado: verifica que se conserve el estado anterior si Producción rechaza la solicitud. Se espera una respuesta 502.
-PATCH /pedidos//estado: comprueba el rechazo de estados no permitidos. Se espera una respuesta 400.
+PATCH /pedidos/:id/estado: comprueba la actualización del estado y la comunicación con Producción cuando el pedido se confirma. Se espera una respuesta 200.
+PATCH /pedidos/:id/estado: verifica que se conserve el estado anterior si Producción rechaza la solicitud. Se espera una respuesta 502.
+PATCH /pedidos/:id/estado: comprueba el rechazo de estados no permitidos. Se espera una respuesta 400.
 Resultado: 10 de 10 pruebas aprobadas.
 
 Comando utilizado:
@@ -149,7 +139,7 @@ Comando utilizado:
 docker compose exec pedidos npm test
 <img width="478" height="168" alt="{E6A3BD52-3242-4B6E-BF12-4012C7CCD566}" src="https://github.com/user-attachments/assets/5193a1a2-df74-428f-91c1-d169de9cebb9" />
 
-7.4 Microservicio Producción
+### 7.4 Microservicio Producción
 
 El microservicio Producción funciona en el puerto 3004 y administra el seguimiento de fabricación de los pedidos confirmados. Recibe información desde Pedidos, registra órdenes de producción, permite consultar sus datos y actualizar sus estados.
 
@@ -163,7 +153,7 @@ POST /produccion: verifica que no se registren órdenes duplicadas para un mismo
 GET /produccion: comprueba la consulta general de órdenes. Se espera una respuesta 200 con una lista.
 GET /produccion/:id: verifica la consulta de una orden existente. Se espera una respuesta 200 con sus datos.
 GET /produccion/:id: comprueba la respuesta ante una orden inexistente. Se espera una respuesta 404.
-PATCH /produccion//estado: verifica la actualización de estados y el rechazo de estados inválidos. Se esperan respuestas 200 y 400, respectivamente.
+PATCH /produccion/:id/estado: verifica la actualización de estados y el rechazo de estados inválidos. Se esperan respuestas 200 y 400, respectivamente.
 Prueba de comunicación con Pedidos: verifica el manejo de errores cuando no se puede completar la comunicación requerida. Se espera una respuesta 503.
 Resultado: 10 de 10 pruebas aprobadas.
 
@@ -210,7 +200,7 @@ Puerto 3005, base de datos `notificaciones_db`. Recibe los avisos de pedido nuev
 
 ---
 
-8. Flujo de trabajo del equipo
+### 8. Flujo de trabajo del equipo
 
 - Repositorio central público administrado por el líder del equipo.
 - Cada integrante trabaja en su propio fork (o en una rama propia, en el caso del líder) y propone sus cambios mediante Pull Requests hacia `main`.
@@ -223,6 +213,7 @@ Puerto 3005, base de datos `notificaciones_db`. Recibe los avisos de pedido nuev
 - **Restrict deletions**: no se puede eliminar la rama `main`.
 
 ![Regla de protección de la rama main](docs/img/proteccion-main.png)
+
 ---
 ### 9. Docker
 
@@ -236,21 +227,17 @@ Cada microservicio cuenta con su propio Dockerfile. El archivo docker-compose.ym
 Se implementó un flujo en `.github/workflows/ci.yml` que se ejecuta automáticamente con cada Pull Request hacia la rama `main`. Este pipeline construye las imágenes Docker y ejecuta las pruebas de los 5 microservicios para asegurar la estabilidad.
 
 ![Evidencia Actions](Captura%20de%20pantalla%202026-11-08%20164930.png)
+
 ---
-### 11. Uso de herramientas de IA
+## 11. Integración de servicios AWS: IoT Core y Amazon S3
 
-Se utilizaron herramientas de IA como apoyo para proponer la estructura inicial del proyecto, generar el código base de los microservicios y resolver errores de orquestación en la terminal. Cada integrante revisó, ejecutó y probó el código de su respectivo servicio antes de subirlo mediante Pull Request, asegurando comprender la lógica. Las pruebas automáticas y el pipeline de CI verifican que el sistema funciona de manera integrada. La propuesta del contexto y el problema fue elaborada íntegramente por el equipo.
-
-
-## 12. Integración de servicios AWS: IoT Core y Amazon S3
-
-### 12.1. Objetivo
+### 11.1. Objetivo
 
 Integrar servicios de Amazon Web Services (AWS) en QhatuyCloud para incorporar el monitoreo ambiental del almacén, el almacenamiento de datos en la nube y la generación automática de alertas.
 
 La solución utiliza AWS IoT Core para recibir lecturas de un sensor virtual desarrollado en Python mediante el protocolo MQTT. Amazon S3 almacena automáticamente las lecturas en formato JSON. Asimismo, las alertas por temperaturas superiores a 30 °C se envían al microservicio Notificaciones, donde se validan y almacenan en PostgreSQL.
 
-### 12.2. Arquitectura de la integración
+### 11.2. Arquitectura de la integración
 
 La integración implementada sigue el siguiente flujo:
 
@@ -262,7 +249,7 @@ La integración implementada sigue el siguiente flujo:
 6. El puente desarrollado en Python recibe la alerta y realiza una solicitud HTTP al microservicio Notificaciones.
 7. Notificaciones valida la información y registra el aviso en PostgreSQL.
 
-### 12.3. Servicios y recursos AWS utilizados
+### 11.3. Servicios y recursos AWS utilizados
 
 **AWS IoT Core**
 
@@ -280,7 +267,7 @@ La integración implementada sigue el siguiente flujo:
 - Formato de los registros: JSON.
 - Los objetos se generan automáticamente mediante una regla de AWS IoT Core.
 
-### 12.4. Configuración de reglas en AWS IoT Core
+### 11.4. Configuración de reglas en AWS IoT Core
 
 Se configuraron dos reglas para automatizar el procesamiento de la telemetría.
 
@@ -310,7 +297,7 @@ La acción configurada publica el mensaje en el tópico:
 qhatuycloud/almacen/alerts
 ```
 
-### 12.5. Desarrollo del sensor virtual en Python
+### 11.5. Desarrollo del sensor virtual en Python
 
 Se desarrolló el archivo `aws-iot/sensor_iot.py`, encargado de generar y publicar lecturas ambientales hacia AWS IoT Core.
 
@@ -324,7 +311,7 @@ Los datos enviados incluyen:
 
 La comunicación utiliza MQTT con certificados digitales para la autenticación del dispositivo.
 
-### 12.6. Almacenamiento de telemetría en Amazon S3
+### 11.6. Almacenamiento de telemetría en Amazon S3
 
 Se configuró una regla de AWS IoT Core para guardar automáticamente los mensajes recibidos en el bucket de Amazon S3.
 
@@ -332,7 +319,7 @@ Los registros se almacenan en formato JSON dentro del directorio `telemetry/`, p
 
 Se verificó la creación de objetos en el bucket mediante AWS CLI.
 
-### 12.7. Integración de alertas con el microservicio Notificaciones
+### 11.7. Integración de alertas con el microservicio Notificaciones
 
 Se desarrolló el archivo `aws-iot/puente_alertas.py`, que establece una conexión con AWS IoT Core y se suscribe al tópico de alertas ambientales.
 
@@ -344,7 +331,7 @@ POST /notificaciones/ambiente
 
 El servicio Notificaciones valida la información recibida y registra el aviso en la base de datos PostgreSQL `notificaciones_db`, en la tabla `notificaciones`.
 
-### 12.8. Prueba de funcionamiento
+### 11.8. Prueba de funcionamiento
 
 Se realizó una prueba de integración utilizando una lectura ambiental de temperatura de 35.5 °C y humedad de 65 %.
 
@@ -363,7 +350,15 @@ La respuesta del microservicio confirmó la creación de la notificación con id
 
 También se comprobó la persistencia del registro mediante una consulta a PostgreSQL.
 
-### 12.9. Archivos incorporados al proyecto
+**Evidencias de integración AWS:**
+
+![Reglas IoT Core](docs/img/aws-iot-reglas.png)
+
+![Bucket S3 Telemetry](docs/img/aws-s3-telemetry.png)
+
+![Notificacion Ambiente DB](docs/img/aws-notificacion-db.png)
+
+### 11.9. Archivos incorporados al proyecto
 
 | Archivo | Descripción |
 |---|---|
@@ -376,7 +371,7 @@ También se comprobó la persistencia del registro mediante una consulta a Postg
 
 Los certificados privados, las claves y el entorno virtual de Python se excluyen del repositorio mediante `.gitignore` para evitar publicar información sensible.
 
-### 12.10. Alcance de la implementación
+### 11.10. Alcance de la implementación
 
 La integración utiliza un sensor virtual desarrollado en Python, AWS IoT Core, Amazon S3 y el microservicio Notificaciones existente en QhatuyCloud.
 
