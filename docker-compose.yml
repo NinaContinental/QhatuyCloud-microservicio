@@ -35,6 +35,8 @@ services:
   pedidos:
     build: ./pedidos
     ports: ["3003:3003"]
+    env_file:
+      - .env
     environment:
       DATABASE_URL: postgresql://postgres:postgres@db:5432/pedidos_db
       INVENTARIO_URL: http://inventario:3002
@@ -60,6 +62,8 @@ services:
   notificaciones:
     build: ./notificaciones
     ports: ["3005:3005"]
+    env_file:
+      - .env
     environment:
       DATABASE_URL: postgresql://postgres:postgres@db:5432/notificaciones_db
     depends_on:
