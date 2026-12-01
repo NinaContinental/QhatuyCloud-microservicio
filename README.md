@@ -350,14 +350,6 @@ La respuesta del microservicio confirmó la creación de la notificación con id
 
 También se comprobó la persistencia del registro mediante una consulta a PostgreSQL.
 
-**Evidencias de integración AWS:**
-
-![Reglas IoT Core](docs/img/aws-iot-reglas.png)
-
-![Bucket S3 Telemetry](docs/img/aws-s3-telemetry.png)
-
-![Notificacion Ambiente DB](docs/img/aws-notificacion-db.png)
-
 ### 11.9. Archivos incorporados al proyecto
 
 | Archivo | Descripción |
