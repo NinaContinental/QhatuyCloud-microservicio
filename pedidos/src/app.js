@@ -1,5 +1,6 @@
 const express = require('express');
 const pool = require('./db');
+const { publicarEventoPedido } = require('./awsEvents');
 
 const app = express();
 app.use(express.json());
@@ -102,7 +103,7 @@ app.get('/pedidos/:id', async (req, res) => {
   }
 });
 
-// Registrar un pedido, descontar stock y notificar
+// Registrar un pedido, descontar stock y emitir evento Cloud (SNS + S3)
 app.post('/pedidos', async (req, res) => {
   const { comprador, producto_id, cantidad } = req.body;
 
@@ -174,7 +175,6 @@ app.post('/pedidos', async (req, res) => {
   } catch (error) {
     console.error('Error al registrar pedido:', error.message);
 
-    // Compensar el descuento si falla el registro
     try {
       const compensacion = await fetch(
         `${INVENTARIO_URL}/items/${producto_id}/stock`,
@@ -199,46 +199,45 @@ app.post('/pedidos', async (req, res) => {
     });
   }
 
-  // Notificar el nuevo pedido.
-  // Si Notificaciones falla, el pedido se conserva.
+  // Emitir evento hacia AWS SNS + S3 (y respaldo HTTP si no hay AWS configurado)
   let notificacionEnviada = true;
+  let auditoriaS3 = null;
 
   try {
-    const respuestaNotificacion = await fetch(
-      `${NOTIFICACIONES_URL}/notificaciones/pedido`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          pedido_id: pedidoRegistrado.id,
-          comprador: pedidoRegistrado.comprador,
-          producto_id: pedidoRegistrado.producto_id,
-          cantidad: pedidoRegistrado.cantidad,
-          estado: pedidoRegistrado.estado
-        })
-      }
-    );
-
-    if (!respuestaNotificacion.ok) {
-      notificacionEnviada = false;
-      console.error(
-        'Notificaciones respondió con error:',
-        respuestaNotificacion.status
+    const resultadoAws = await publicarEventoPedido(pedidoRegistrado);
+    if (resultadoAws.enviado) {
+      auditoriaS3 = resultadoAws.s3Key;
+    } else {
+      const respuestaNotificacion = await fetch(
+        `${NOTIFICACIONES_URL}/notificaciones/pedido`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            pedido_id: pedidoRegistrado.id,
+            comprador: pedidoRegistrado.comprador,
+            producto_id: pedidoRegistrado.producto_id,
+            cantidad: pedidoRegistrado.cantidad,
+            estado: pedidoRegistrado.estado
+          })
+        }
       );
+
+      if (!respuestaNotificacion.ok) {
+        notificacionEnviada = false;
+      }
     }
   } catch (error) {
     notificacionEnviada = false;
-    console.error(
-      'No se pudo conectar con Notificaciones:',
-      error.message
-    );
+    console.error('Error al emitir notificación/evento AWS:', error.message);
   }
 
   return res.status(201).json({
     mensaje: 'Pedido registrado correctamente',
     pedido: pedidoRegistrado,
+    auditoria_s3: auditoriaS3,
     notificacion: notificacionEnviada
       ? 'Enviada correctamente'
       : 'Pedido registrado, pero no se pudo enviar la notificación'
@@ -257,7 +256,6 @@ app.patch('/pedidos/:id/estado', async (req, res) => {
   }
 
   try {
-    // Consultar el pedido y su estado anterior
     const consulta = await pool.query(
       'SELECT * FROM pedidos WHERE id = $1',
       [req.params.id]
@@ -271,7 +269,6 @@ app.patch('/pedidos/:id/estado', async (req, res) => {
 
     const pedidoAnterior = consulta.rows[0];
 
-    // Actualizar el estado en PostgreSQL
     const actualizacion = await pool.query(
       `UPDATE pedidos
        SET estado = $1
@@ -282,7 +279,6 @@ app.patch('/pedidos/:id/estado', async (req, res) => {
 
     const pedidoActualizado = actualizacion.rows[0];
 
-    // Al confirmar por primera vez, enviar el pedido a Producción
     if (
       estado === 'confirmado' &&
       pedidoAnterior.estado !== 'confirmado'
@@ -314,7 +310,6 @@ app.patch('/pedidos/:id/estado', async (req, res) => {
       }
 
       if (!respuestaProduccion || !respuestaProduccion.ok) {
-        // Restaurar el estado anterior si Producción falla
         try {
           await pool.query(
             'UPDATE pedidos SET estado = $1 WHERE id = $2',

@@ -381,3 +381,18 @@ Los certificados privados, las claves y el entorno virtual de Python se excluyen
 La integración utiliza un sensor virtual desarrollado en Python, AWS IoT Core, Amazon S3 y el microservicio Notificaciones existente en QhatuyCloud.
 
 El puente Python se ejecuta como un proceso independiente y comunica las alertas recibidas desde AWS con la API del proyecto. Esta implementación permite demostrar el flujo de telemetría, almacenamiento, detección de condiciones ambientales y persistencia de notificaciones.
+
+---
+
+## Arquitectura Orientada a Eventos en la Nube (AWS SNS + SQS + S3)
+
+Para desacoplar el procesamiento de órdenes y garantizar auditoría inmutable sin comprometer la latencia transaccional de los pedidos, se integraron tres servicios administrados de AWS (`us-east-1`):
+
+* **Amazon SNS (`qhatuycloud-eventos-negocio`):** Al registrarse un pedido válido en `POST /pedidos` (`3003`) y descontarse el stock en Inventario (`3002`), se publica el evento JSON de negocio en el tópico SNS.
+* **Amazon S3 (`qhatuycloud-auditoria-989682619760-jorcaef`):** Almacena el respaldo histórico de auditoría de cada evento bajo la ruta `eventos/pedido-<id>-<timestamp>.json`.
+* **Amazon SQS (`qhatuycloud-notificaciones-cola`):** Suscrita al tópico SNS. El microservicio de **Notificaciones** (`3005`) ejecuta un consumidor asíncrono (`notificaciones/src/sqsConsumer.js`) mediante *long polling* que procesa los mensajes en cola, los guarda en PostgreSQL (`notificaciones_db`) con `"origen": "AWS_SQS"` y elimina el mensaje procesado.
+
+### Evidencia de Integración AWS (SNS + SQS + S3)
+* **Suscripción SNS → SQS:** ![Suscripción SNS a SQS](docs/img/aws-sns-sqs.png)
+* **Auditoría en Amazon S3:** ![Auditoría en S3](docs/img/aws-s3-auditoria.png)
+* **Flujo E2E en Terminal:** ![Flujo E2E Terminal](docs/img/aws-flujo-e2e.png)
